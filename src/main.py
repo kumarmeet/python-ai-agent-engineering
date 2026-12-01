@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 
 from dotenv import load_dotenv
@@ -9,28 +10,27 @@ from tools import Tools
 
 load_dotenv()
 
-envs = {
-    "key": os.getenv("GROQ_API_KEY"),
-    "base_url": os.getenv("OPENAI_URL"),
-    "model_name": os.getenv("AI_MODEL_NAME"),
-}
-
 system_prompt_roles = {
     "1": "You are a teacher",
     "2": "You are a python advance developer",
     "3": "You are a power lifting coach",
-    "4": "Exit"
+    "4": "Exit",
 }
 
-client = OpenAI(api_key=os.getenv("GROQ_API_KEY"), base_url=os.getenv("OPENAI_URL"))
+MAX_HISTORY = 10  # last N user/assistant messages kept (system prompt always kept)
+
+# client = OpenAI(api_key=os.getenv("GROQ_API_KEY"), base_url=os.getenv("OPENAI_URL"))
+client = OpenAI(
+    api_key=os.getenv("OLLAMA_KEY", "ollama"),  # Ollama ignores the key, but the SDK needs one
+    base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
+)
 
 
 def write_to_file(file_name, content):
     try:
         with open(file_name, "a", encoding="utf-8") as file:
             file.write(json.dumps(content) + "\n")
-
-    except FileNotFoundError as error:
+    except OSError as error:
         print(f"File error: {error}")
 
 
@@ -41,69 +41,83 @@ if __name__ == "__main__":
     for role, prompt in system_prompt_roles.items():
         print(f"{role} -> {prompt}")
 
-    system_prompt = input("\nEnter your role of the assistant choice: ")
+    choice = input("\nEnter your role of the assistant choice: ").strip()
 
-    if system_prompt.lower() == "4":
+    if choice == "4":
         sys.exit(0)
 
-    store_context = [
-        {
-            "role": "system",
-            "content": f"{system_prompt_roles.get(system_prompt, "you are a helpful ai assistant")}\n"
-                       f"Give response only 50 words.\n"
-                       f"Be specific and easy to understand response.\n"
-                       f"If things are going beyond your system prompt, then tell user you don't know\n",
-        },
-    ]
+    role_prompt = system_prompt_roles.get(choice, "You are a helpful AI assistant")
+
+    system_message = {
+        "role": "system",
+        "content": (
+            f"{role_prompt}\n"
+            "Give response only 50 words.\n"
+            "Be specific and easy to understand response.\n"
+            "If things are going beyond your system prompt, then tell user you don't know\n"
+        ),
+    }
+    store_context = [system_message]
 
     while True:
-        user_input = input("Please enter your command. Enter 4 to exit: ")
+        user_input = input("Please enter your command. Enter 4 to exit: ").strip()
+
+        if not user_input:
+            continue
+
+        if user_input == "4":
+            break
 
         tool_result = Tools.tool_execute(user_input)
-
         if tool_result:
             print(tool_result)
             continue
 
-        if user_input.lower() == "4":
-            break
+        message_content = user_input
 
-        text = user_input.lower()
-        file_name = None
-        file_content = None
+        # "summarize notes.txt" -> read ../data/notes.txt and send it with the instruction
+        if "summarize" in user_input.lower():
+            match = re.search(r"(\S+\.txt)", user_input)
+            if match:
+                file_name = match.group(1)
+                print("file name -> ", file_name)
+                file_content = Tools.read_from_file(f"../data/{file_name}")
+                if file_content:
+                    message_content = f"Summarize this file ({file_name}):\n\n{file_content}"
+                else:
+                    print(f"Could not read ../data/{file_name}")
+                    continue
 
-        if "summarize" in text and ".txt" in text:
-            content, file_ext, _ = text.partition(".txt")
-            content = content.split()
-            file_name = content[len(content) - 1] + file_ext
-            print("file name -> ", file_name)
-            file_content = Tools.read_from_file(f"../data/{file_name}")
+        store_context.append({"role": "user", "content": message_content})
 
-        store_context.append(
-            {
-                "role": "user",
-                "content": file_content or user_input.lower()
-            }
-        )
+        # keep system prompt + recent history so requests stay fast
+        store_context = [system_message] + store_context[1:][-MAX_HISTORY:]
 
-        response = client.chat.completions.create(
-            max_tokens=1000,
-            model=os.getenv("AI_MODEL_NAME"),
-            messages=store_context
-        )
+        try:
+            response = client.chat.completions.create(
+                model=os.getenv("OLLAMA_LLM_MODEL_NAME"),
+                messages=store_context,
+                reasoning_effort="none",
+                max_tokens=500,
+                temperature=0.7,
+                top_p=0.8,
+                presence_penalty=1.5,  # Qwen's recommendation to reduce repetition
+            )
+        except Exception as error:
+            print(f"\nRequest failed: {error}")
+            store_context.pop()  # drop the unanswered user message
+            continue
 
-        assistant_reply = response.choices[0].message.content
+        assistant_reply = response.choices[0].message.content or ""
 
-        store_context.append(
-            {
-                "role": "assistant",
-                "content": assistant_reply
-            }
-        )
+        if not assistant_reply.strip():
+            print("\nAssistant: (empty reply, the model ran out of tokens while thinking)")
+            store_context.pop()
+            continue
+
+        store_context.append({"role": "assistant", "content": assistant_reply})
 
         print("\nAssistant:", assistant_reply)
 
     print(json.dumps(store_context, indent=4))
-    # print(response.model_dump_json(indent=4))
-
     # write_to_file("assistant.json", store_context)
