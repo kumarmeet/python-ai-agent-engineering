@@ -1,11 +1,12 @@
 import json
 import os
-import re
 import sys
 
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from planner_ai import choose_tool
+from rag import retrieve
 from tools import Tools
 
 load_dotenv()
@@ -53,40 +54,62 @@ if __name__ == "__main__":
         "content": (
             f"{role_prompt}\n"
             "Give response only 50 words.\n"
-            "Be specific and easy to understand response.\n"
-            "If things are going beyond your system prompt, then tell user you don't know\n"
+            "Be specific and easy to understand.\n"
+            "If a TOOL RESULT is provided, it is correct and safe to share. "
+            "Always include it exactly as given in your answer.\n"
+            "For other questions outside your role, say you don't know.\n"
         ),
     }
+
     store_context = [system_message]
 
     while True:
         user_input = input("Please enter your command. Enter 4 to exit: ").strip()
 
-        if not user_input:
-            continue
-
+        # if not user_input:
+        #     continue
+        #
         if user_input == "4":
             break
+        #
+        # tool_result = Tools.tool_execute(user_input)
+        # if tool_result:
+        #     print(tool_result)
+        #     continue
 
-        tool_result = Tools.tool_execute(user_input)
-        if tool_result:
-            print(tool_result)
-            continue
+        tool = choose_tool(user_input)
+        tool_ans = None
 
-        message_content = user_input
+        if tool == "get_current_time":
+            tool_ans = Tools.get_current_time()
+        elif tool == "generate_password":
+            tool_ans = Tools.generate_password()
+        elif tool == "roll_dice":
+            tool_ans = Tools.roll_dice()
 
-        # "summarize notes.txt" -> read ../data/notes.txt and send it with the instruction
-        if "summarize" in user_input.lower():
-            match = re.search(r"(\S+\.txt)", user_input)
-            if match:
-                file_name = match.group(1)
-                print("file name -> ", file_name)
-                file_content = Tools.read_from_file(f"../data/{file_name}")
-                if file_content:
-                    message_content = f"Summarize this file ({file_name}):\n\n{file_content}"
-                else:
-                    print(f"Could not read ../data/{file_name}")
-                    continue
+
+        tool_prompt = f"""
+        The user asked: {user_input}
+        The tool returned: {tool_ans}
+        Ans the user naturally
+        """
+
+        print(tool_prompt)
+
+        score, document_name, context = retrieve(user_input)
+
+        if tool_ans:
+            message_content = (
+                f"User question: {user_input}\n"
+                f"TOOL RESULT: {tool_ans}\n"
+                "Reply to the user and include the TOOL RESULT exactly."
+            )
+        else:
+            message_content = (
+                f"User question: {user_input}\n"
+                f"Context:\n{context}\n"
+                "Answer using the context if relevant. Don't invent information."
+            )
 
         store_context.append({"role": "user", "content": message_content})
 
