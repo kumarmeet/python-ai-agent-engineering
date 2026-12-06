@@ -1,12 +1,16 @@
+from pathlib import Path
 from typing import List
 
 from fastmcp import Client
 from fastmcp.tools import Tool
 
 
-async def connect():
+SERVER_PATH = Path(__file__).resolve().parent / "server.py"
+
+
+async def connect(server_path: Path = SERVER_PATH):
     """connect to the mcp server"""
-    client = Client("server.py")
+    client = Client(server_path)
     await client.__aenter__()
     print("connected to mcp server")
     return client
