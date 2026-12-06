@@ -1,4 +1,7 @@
+from typing import List
+
 from fastmcp import Client
+from fastmcp.tools import Tool
 
 
 async def connect():
@@ -22,6 +25,19 @@ async def discover_tool(client: Client):
     """retrieve the tools from the mcp server"""
     tools = await client.list_tools()
     return tools
+
+
+def build_tool_description(tools: List[Tool]):
+    description = ""
+
+    for tool in tools:
+        description += f"""
+        Tool:
+        {tool.name}
+        Description:
+        {tool.description}
+        """
+    return description
 
 
 async def execute_tool(client: Client, tool_name: str, args=None):
