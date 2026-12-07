@@ -96,4 +96,8 @@ class Planner:
             presence_penalty=0,
         )
 
-        return response.choices[0].message.content.strip().strip("`\"'.,")
+        result = response.choices[0].message.content.strip().strip("`\"'.,")
+
+        print("AGENT PLANNER ->>>>", result)
+
+        return result

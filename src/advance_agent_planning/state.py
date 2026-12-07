@@ -1,16 +1,4 @@
-import os
 from typing import Any, Dict, List, Callable
-
-from dotenv import load_dotenv
-from openai import OpenAI
-
-load_dotenv()
-
-
-client = OpenAI(
-    api_key=os.getenv("OLLAMA_KEY", "ollama"),  # Ollama ignores the key, but the SDK needs one
-    base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
-)
 
 
 class AgentState:
