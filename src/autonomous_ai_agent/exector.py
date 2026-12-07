@@ -4,7 +4,7 @@ from autonomous_ai_agent.state import AgentState
 from time_mcp_server.mcp_client import execute_tool
 
 
-class Executor():
+class Executor:
     def __init__(self):
         pass
 

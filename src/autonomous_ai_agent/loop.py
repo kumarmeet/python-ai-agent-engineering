@@ -41,4 +41,5 @@ async def run_agent_loop(
         answer = format_ans(state)
         state.finish(answer)
 
+    print("final state -> ", state.to_dict())
     return state
