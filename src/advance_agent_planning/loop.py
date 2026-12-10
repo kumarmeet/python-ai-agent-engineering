@@ -7,6 +7,11 @@ from advance_agent_planning.executor import Executor
 from advance_agent_planning.planner import Planner
 from advance_agent_planning.state import AgentState
 from advance_agent_planning.task_planner import decompose
+from memory_engineering.connection import create_connection
+from memory_engineering.memory import (
+    save_memory,
+    search_semantic_memories,
+)
 
 
 def parse_decision(action: str) -> Tuple[str | None, str | None]:
@@ -33,6 +38,12 @@ async def run_agent_loop(
     client: Client,
 ) -> AgentState:
     state = AgentState(user_request=user_request)
+
+    memories = search_semantic_memories(create_connection, user_request, top_k=3)
+
+    for memory in memories:
+        state.add_memory(memory)
+
     valid_tool_names = {tool.name for tool in tools}
 
     planned_tasks = decompose(user_request)
@@ -76,10 +87,11 @@ async def run_agent_loop(
 
         state.next_step()
 
-
     if not state.is_finished:
         answer = format_ans(state)
         state.finish(answer)
+
+    save_memory(create_connection, state.user_request, state.final_answer)
 
     print("final state -> ", state.to_dict())
     return state

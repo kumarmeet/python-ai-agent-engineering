@@ -13,6 +13,7 @@ class AgentState:
         self.tasks: List[str | Dict[str, Any]] = []
         self.current_tasks: str | None = None
         self.results: List[str] = []
+        self.memories: List[Any] = []
 
     @staticmethod
     def __build_observation(step: int, action: str, observation: str) -> Dict[str, Any]:
@@ -65,6 +66,9 @@ class AgentState:
             lambda task: task["status"] == "PENDING"
         )
         return list(filter(task_filter, self.tasks))
+
+    def add_memory(self, memory) -> None:
+        self.memories.append(memory)
 
 
 ## testing object

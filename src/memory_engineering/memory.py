@@ -1,10 +1,11 @@
 import json
 import os
-import sqlite3
 
 import numpy as np
 from dotenv import load_dotenv
 from openai import OpenAI
+
+from memory_engineering.connection import create_connection
 
 load_dotenv()
 
@@ -16,12 +17,6 @@ embedding_client = OpenAI(
     api_key=os.getenv("OLLAMA_KEY", "ollama"),  # Ollama ignores the key, but the SDK needs one
     base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
 )
-
-
-def create_connection():
-    conn = sqlite3.connect(DB)
-    cursor = conn.cursor()
-    return conn, cursor
 
 
 def create_db(fn):

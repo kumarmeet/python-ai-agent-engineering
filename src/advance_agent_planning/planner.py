@@ -39,6 +39,7 @@ class Planner:
         )
         tasks_json = json.dumps(state.tasks, indent=2) if state.tasks else "None"
         results_json = json.dumps(state.results, indent=2) if state.results else "None"
+        memories_json = json.dumps(state.memories, indent=2) if state.memories else "None"
 
         prompt = textwrap.dedent(
             f"""
@@ -46,6 +47,9 @@ class Planner:
 
             USER REQUEST:
             {state.user_request}
+            
+            RELEVANT PREVIOUS MEMORIES:
+            {memories_json}
 
             TASKS:
             {tasks_json}
@@ -66,9 +70,15 @@ class Planner:
             - Select only ONE task whose status is "PENDING". Copy its exact "task" string.
             - Select the best available tool name for that task.
             - NEVER select a task whose status is "COMPLETED".
+            - Use previous observations and relevant memories.
             - Use previous observations and results.
             - If an action failed, reconsider the plan.
             - If ALL tasks have status "COMPLETED", return only FINISH.
+            - If the requestion can be answered directly using conversational memory, standard knowledge or if task list is empty/None, respond only with FINISH.
+            - If a tool is required to complete a pending task, respond strictly in this format:
+            TASK: <task description>
+            TOOL: <exact tool name from Available Tools>
+            - Never output "TOOL:none" or invent tool names. If no valid tool from available tools is needed, return FINISH.
             - Otherwise return exactly:
             TASK: <exact task string>
             TOOL: <exact tool name>

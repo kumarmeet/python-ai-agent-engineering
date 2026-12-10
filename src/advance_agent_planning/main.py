@@ -10,6 +10,8 @@ from advance_agent_planning.executor import Executor
 from advance_agent_planning.loop import run_agent_loop
 from advance_agent_planning.planner import Planner
 from advance_agent_planning.state import AgentState
+from memory_engineering.connection import create_connection
+from memory_engineering.memory import create_db
 from time_mcp_server.mcp_client import connect, disconnect, discover_tool
 
 
@@ -22,17 +24,21 @@ client = OpenAI(
 
 
 def format_answer(state: AgentState):
-    observations, tasks, actions, results = (
+    observations, tasks, actions, results, memories = (
         json.dumps(state.observations, indent=2) if state.observations else "None",
         json.dumps(state.tasks, indent=2) if state.tasks else "None",
         json.dumps(state.actions, indent=2) if state.actions else "None",
-        json.dumps(state.results, indent=2) if state.results else "None"
+        json.dumps(state.results, indent=2) if state.results else "None",
+        json.dumps(state.memories, indent=2) if state.memories else "None"
     )
 
     prompt = textwrap.dedent(
         f"""
         The user asked:
         {state.user_request}
+        
+        Relevant previous memories:
+        {memories}
         
         TASKS:
         {tasks}
@@ -57,6 +63,9 @@ def format_answer(state: AgentState):
         - internal state.
         - tools.
         - internal reasoning.
+        
+        The answer prompt should tell the model:
+        Use relevant previous memory when they help answer the user's question.
     """
     ).strip()
 
@@ -80,6 +89,7 @@ def format_answer(state: AgentState):
 async def main():
     mcp_client = await connect()
     try:
+        create_db(create_connection)
         tools = await discover_tool(mcp_client)
 
         print()
