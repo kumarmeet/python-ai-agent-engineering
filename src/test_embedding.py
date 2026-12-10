@@ -3,6 +3,8 @@ import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
+from similiarity import cosine_similarity
+
 load_dotenv()
 
 envs = {
@@ -18,13 +20,28 @@ client = OpenAI(
     api_key=envs.get("ollama_key")
 )
 
+text_1 = "python is a programming language"
+text_2 = "python is used for software development"
+
 response = client.embeddings.create(
     model=envs.get("embeddings_model_name"),
-    input="recursion in a dsa topic"
+    input=text_1
 )
 
-embedding = response.data[0].embedding
+embedding_text_1 = response.data[0].embedding
 
-print(type(embedding))
-print(embedding)
-print(len(embedding))
+print(type(embedding_text_1))
+print(len(embedding_text_1))
+
+response = client.embeddings.create(
+    model=envs.get("embeddings_model_name"),
+    input=text_2
+)
+
+embedding_text_2 = response.data[0].embedding
+
+print(type(embedding_text_2))
+print(len(embedding_text_2))
+
+similar_score = cosine_similarity(embedding_text_1, embedding_text_2)
+print("similar score -> ", similar_score)
