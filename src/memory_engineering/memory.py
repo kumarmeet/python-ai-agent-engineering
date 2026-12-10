@@ -116,6 +116,25 @@ def search_semantic_memories(fn, query: str, top_k: int = 3, threshold: float = 
     return results[:top_k]
 
 
+def add_semantic_memory(fn, fact: str):
+    connection, cursor = fn()
+
+    embedding = create_embedding(fact)
+
+    cursor.execute(
+        """
+            INSERT INTO memories
+            (user_message, assistant_message, embeddings) 
+            VALUES
+            (?, ?, ?)   
+        """,
+        (fact, "", json.dumps(embedding))
+    )
+
+    connection.commit()
+    connection.close()
+
+
 if __name__ == "__main__":
     create_db(create_connection)
     save_memory(

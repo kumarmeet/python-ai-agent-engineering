@@ -4,12 +4,13 @@ from fastmcp import Client
 from fastmcp.tools import Tool
 
 from advance_agent_planning.executor import Executor
+from advance_agent_planning.memory_extractor import extract_memory
 from advance_agent_planning.planner import Planner
 from advance_agent_planning.state import AgentState
 from advance_agent_planning.task_planner import decompose
 from memory_engineering.connection import create_connection
 from memory_engineering.memory import (
-    save_memory,
+    add_semantic_memory,
     search_semantic_memories,
 )
 
@@ -91,7 +92,10 @@ async def run_agent_loop(
         answer = format_ans(state)
         state.finish(answer)
 
-    save_memory(create_connection, state.user_request, state.final_answer)
+    extracted_memories = extract_memory(state.user_request, state.final_answer)
+    if extracted_memories:
+        for memory in extracted_memories:
+            add_semantic_memory(create_connection, memory)
 
     print("final state -> ", state.to_dict())
     return state

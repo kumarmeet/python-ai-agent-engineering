@@ -28,6 +28,13 @@ def decompose(user_request: str):
         
         USER REQUEST:
         {user_request} 
+        
+        CRITICAL RULE:
+        Return NO tasks (or "NONE") if the user request belongs to any of the following categories:
+        1. Greetings or casual conversation (e.g., "hi", "hello", "how are you?")
+        2. Introductions or personal details (e.g., "my name is meet", "I live in Madhya Pradesh")
+        3. Memory questions about past interactions (e.g., "what is my name?", "what did we discuss earlier?")
+        4. General knowledge/Q&A questions that can be answered directly without tools (e.g., "what is machine learning?", "explain gravity")
     """
 
     response = client.chat.completions.create(
